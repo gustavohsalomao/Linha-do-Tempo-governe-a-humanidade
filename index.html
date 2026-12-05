@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Linha do Tempo: governe a humanidade</title>
+<style>
+:root{--bg:#12141c;--ink:#e9e4d6;--mut:#8b90a3;--h:30;box-sizing:border-box}
+*{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,'Times New Roman',serif;display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);overflow:hidden;touch-action:pan-y}
+#st{display:flex;gap:14px;margin:14px 0 6px}
+.m{width:46px;text-align:center;font-size:12px;color:var(--mut)}
+.m i{display:block;font-style:normal;font-size:20px;position:relative}
+.m b{position:absolute;top:-2px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--ink);transform:scale(0);transition:transform .15s}
+.bar{height:5px;background:#262a38;border-radius:3px;margin-top:4px;overflow:hidden}
+.bar u{display:block;height:100%;background:hsl(var(--h) 55% 60%);transition:width .5s,background .5s}
+#era{color:var(--mut);margin:8px 0;font-size:14px;min-height:21px}
+#stage{position:relative;width:min(340px,100%);flex:1;max-height:480px}
+#card{position:absolute;inset:0;border-radius:18px;background:hsl(var(--h) 38% 24%);border:2px solid hsl(var(--h) 45% 40%);padding:22px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;cursor:grab;user-select:none;transition:transform .3s,background .5s;box-shadow:0 14px 40px #0008}
+#card .e{font-size:60px;line-height:1}
+#card p{margin:0;font-size:18px}
+.lb{position:absolute;top:16px;max-width:46%;font-size:14px;font-weight:bold;opacity:0;padding:6px 10px;border-radius:8px;background:var(--ink);color:#12141c;pointer-events:none}
+#lL{left:12px}#lR{right:12px}
+#bt{display:flex;gap:12px;width:min(340px,100%);margin:12px 0 14px}
+#bt button,.bx button{flex:1;font:inherit;font-size:14px;color:var(--ink);background:#1e2230;border:1px solid #363b50;border-radius:10px;padding:12px 8px;cursor:pointer}
+#bt button:focus-visible,.bx button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.ov{position:fixed;inset:0;background:#0c0d12ee;display:none;align-items:center;justify-content:center;padding:20px}
+.ov.on{display:flex}
+.bx{max-width:420px;width:100%;max-height:100%;overflow:auto;text-align:center;display:flex;flex-direction:column;gap:12px}
+.bx h2{margin:0;font-size:24px;line-height:1.25}
+.bx small{color:var(--mut)}
+.bx ul{text-align:left;font-size:14px;color:var(--mut);padding-left:18px;margin:0}
+.big{font-size:56px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="st"></div>
+<div id="era"></div>
+<div id="stage"><div id="card"><span class="lb" id="lL"></span><span class="lb" id="lR"></span><div class="e" id="em"></div><p id="tx"></p></div></div>
+<div id="bt"><button id="bL"></button><button id="bR"></button></div>
+<div class="ov" id="rv"><div class="bx"><small id="rs"></small><h2 id="rh"></h2><button id="rc">Continuar</button></div></div>
+<div class="ov" id="en"><div class="bx"><div class="big" id="ee"></div><h2 id="eh"></h2><p id="et" style="margin:0"></p><ul id="el"></ul><button id="er">Jogar de novo</button></div></div>
+<script>
+// Cartas: [era, ano, emoji, situação, esquerda, direita]; opção = [rótulo, [povo,riqueza,ordem,saber,planeta], resultado]
+const C=[
+['Pré-história','10.000 a.C.','🌾','Os grãos silvestres do vale rendem mais a cada ano. O clã pode fixar-se e semear, ou seguir as manadas como sempre fez.',
+ ['Seguir as manadas',[-5,-10,-5,0,10],'Você manteve o nomadismo: pouca desigualdade, pouca tecnologia.'],
+ ['Fixar-se e plantar',[10,15,5,5,-10],'Você inventou a agricultura. Vieram cidades, escrita e excedentes... e também reis, exércitos e epidemias.']],
+['Grécia','399 a.C.','🏛️','Um velho sem cargo pergunta tudo a todos, e os jovens o imitam. Acusam-no de desrespeitar os deuses da cidade e corromper a juventude. O júri espera seu voto.',
+ ['Absolver',[-5,0,-5,10,0],'Você absolveu Sócrates. Ele seguiria incomodando, mas Atenas se pouparia de uma vergonha.'],
+ ['Condenar',[5,0,10,-10,0],'Você condenou Sócrates a beber cicuta. Seu discípulo Platão fundaria a filosofia ocidental em luto.']],
+['Roma','49 a.C.','⚔️','Um general popular volta da guerra com sua legião e para às margens de um riacho, fronteira da sua província. O Senado espera sua ordem.',
+ ['Mandar desarmar',[5,-5,10,0,0],'Você mandou desarmar. César atravessou o Rubicão mesmo assim: guerra civil e fim da República.'],
+ ['Deixá-lo entrar',[10,5,-10,0,0],'Você deixou César entrar. A República virou ditadura, e ele seria assassinado nos Idos de Março.']],
+['Judeia','c. 30 d.C.','🏺','Um pregador de província atrai multidões e inquieta os sacerdotes locais. Nenhum crime claro foi provado, mas a multidão grita diante do palácio e a Páscoa se aproxima.',
+ ['Soltá-lo',[-10,0,-15,5,0],'Você soltou Jesus. A multidão se revoltou e Roma passou a duvidar da sua autoridade.'],
+ ['Condenar',[5,0,15,0,0],'Você crucificou Jesus. Para você, era só mais um caso de ordem pública.']],
+['Império Romano','376 d.C.','🛡️','Milhares de refugiados godos, fugindo dos hunos, imploram para cruzar o Danúbio. Seus generais temem o perigo; seus fiscais, os impostos que poderiam cobrar.',
+ ['Fechar a fronteira',[-5,-5,10,0,0],'Você fechou o rio. Eles cruzaram à força mesmo assim, e Roma foi saqueada em 410.'],
+ ['Acolher e explorar',[10,5,-10,0,0],'Você os acolheu e os maltratou, como o imperador Valente. Eles se revoltaram e destruíram seu exército em Adrianópolis.']],
+['Idade Média','1347','🐀','Uma galera genovesa atraca com marinheiros febris e cheios de manchas negras. Seu porto vive do comércio, e cada dia parado custa caro.',
+ ['Isolar por 40 dias',[5,-15,5,5,0],'Você inventou a quarentena, como Ragusa. Salvou vidas e perdeu lucros.'],
+ ['Liberar o porto',[-25,10,-5,-5,0],'Você abriu o porto à Peste Negra. Um terço da Europa morreria.']],
+['Renascimento','1450','🖨️','Um ourives endividado mostra uma máquina que copia livros em dias, não em anos. Escribas e clero temem perder o controle da palavra.',
+ ['Proibir',[0,-5,10,-15,0],'Você baniu a prensa, como fez o Império Otomano por séculos.'],
+ ['Financiar',[5,10,-10,20,0],'Você financiou Gutenberg. Vieram a Reforma e a ciência moderna... e também guerras religiosas e propaganda em massa.']],
+['Grandes Navegações','1492','⛵','Um navegador teimoso jura chegar às Índias indo para o oeste. Seus sábios dizem que o mar é maior do que ele calcula. Faltam três navios e um bom pretexto.',
+ ['Recusar',[0,-10,5,-5,0],'Você recusou Colombo. Outro reino financiaria outro navegador: o encontro dos mundos era questão de tempo.'],
+ ['Financiar',[-10,20,0,10,-10],'Você financiou Colombo. Começaram a colonização, a escravidão e a devastação dos povos indígenas.']],
+['Revoluções','1789','🥖','O pão está caro, o tesouro vazio e a nobreza não paga imposto. O povo exige ser ouvido numa assembleia.',
+ ['Chamar a tropa',[-15,0,10,-5,0],'Você reprimiu o povo. A Bastilha caiu do mesmo jeito, e com mais ódio.'],
+ ['Convocar o povo',[15,-5,-15,10,0],'Você convocou os Estados Gerais e iniciou a Revolução Francesa: direitos humanos, guilhotina, Terror e, por fim, Napoleão.']],
+['Revolução Industrial','1840','🏭','As fábricas multiplicam a riqueza. Crianças trabalham 14 horas e o céu escurece de carvão. Os donos pedem que o governo não interfira.',
+ ['Regular',[10,-10,5,0,5],'Você criou leis fabris: jornadas menores, crescimento mais lento.'],
+ ['Deixar livre',[-10,20,-5,5,-20],'Você liberou o mercado: riqueza explosiva, miséria operária e o carvão que iniciou o aquecimento global.']],
+['Primeira Guerra','1914','🔫','Um arquiduque foi morto a tiros. Seu maior aliado quer punir o país vizinho e pede seu apoio incondicional.',
+ ['Pedir moderação',[5,-5,-5,0,0],'Você pediu calma. Talvez a crise passasse... ou só adiasse a guerra.'],
+ ['Apoiar sem condições',[-25,-15,10,0,-5],'Você deu o "cheque em branco": Primeira Guerra Mundial, 20 milhões de mortos.']],
+['Entreguerras','1929','📉','A bolsa despenca, bancos quebram e filas se formam. Uns economistas dizem que o mercado se corrige sozinho; outros, que o Estado deve gastar.',
+ ['Esperar o mercado',[-20,-15,-10,0,0],'Você esperou, como Hoover: veio a Grande Depressão.'],
+ ['Gastar com obras',[15,-5,5,0,0],'Você lançou um New Deal: déficit alto, mas milhões ganharam emprego.']],
+['Entreguerras','1933','🗳️','O maior partido do parlamento tem 33% dos votos. Seu líder, rude mas popular, promete ordem e emprego. Você, presidente idoso, escolhe quem formará o governo.',
+ ['Coalizão moderada',[5,0,-5,5,0],'Você barrou o líder, por ora. O partido seguia sendo o maior e a crise não passou.'],
+ ['Nomear o líder',[-25,0,15,-15,0],'Você nomeou Hitler chanceler. Em dois anos, ditadura; em seis, guerra; e o Holocausto.']],
+['Segunda Guerra','1938','☂️','Um líder vizinho exige uma região de outro país "só desta vez", em troca de paz duradoura. Seu povo está exausto da última guerra.',
+ ['Ceder',[10,5,5,0,0],'Você apaziguou, como em Munique: "paz para o nosso tempo". Onze meses depois, a Polônia foi invadida.'],
+ ['Resistir',[-15,-10,5,5,0],'Você resistiu cedo: a guerra veio antes, mas contra um inimigo mais fraco. Ninguém sabe quantas vidas poupou.']],
+['Segunda Guerra','1945','☢️','Seus cientistas têm uma arma que destrói uma cidade num instante. A guerra está quase ganha, e invadir custaria centenas de milhares de vidas.',
+ ['Demonstrar no deserto',[5,-5,0,5,0],'Você só fez uma demonstração. O inimigo talvez se rendesse... ou não.'],
+ ['Usar numa cidade',[-15,0,10,5,-10],'Você lançou a bomba em Hiroshima. A guerra acabou e a Era Nuclear começou.']],
+['Guerra Fria','1962','🚀','Fotos mostram mísseis do rival numa ilha a 150 km da sua costa. Seus generais pedem bombardeio imediato.',
+ ['Bombardear',[-30,-10,-10,0,-30],'Você bombardeou. Foi o mais perto que o mundo chegou de uma guerra nuclear total.'],
+ ['Bloquear e negociar',[10,0,10,0,5],'Você escolheu o bloqueio, como Kennedy. A Crise dos Mísseis terminou sem guerra.']],
+['Guerra Fria','1989','🧱','Milhares se aglomeram no posto de fronteira e exigem passar. O guarda pergunta pelo rádio: "Atiro ou abro?"',
+ ['Abrir',[20,-5,-10,5,0],'Você mandou abrir e o Muro de Berlim caiu.'],
+ ['Atirar',[-20,0,15,-10,0],'Você mandou atirar, como na Praça da Paz Celestial: o regime durou mais, ao custo de sangue.']],
+['Era Global','1987','🧴','Cientistas dizem que gases de geladeiras e aerossóis abrem um buraco no céu. A indústria diz que faltam provas.',
+ ['Esperar provas',[-10,5,0,0,-25],'Você esperou. A camada de ozônio seguiria sumindo e o câncer de pele se multiplicaria.'],
+ ['Banir já',[5,-5,5,10,20],'Você assinou o Protocolo de Montreal, o maior sucesso ambiental da história.']],
+['Era Global','2008','🏦','Um banco gigante está falido e arrasta os outros. Salvá-lo com dinheiro público premia os culpados; deixá-lo cair pode derrubar tudo junto.',
+ ['Deixar quebrar',[-20,-20,-5,0,0],'Você deixou quebrar, como no Lehman Brothers: pânico mundial.'],
+ ['Salvar',[-5,10,5,0,0],'Você salvou os bancos: a economia sobreviveu, a raiva popular não.']],
+['Era Digital','2010','📱','Plataformas gratuitas conectam o mundo e lucram com a atenção. Seus algoritmos premiam a indignação.',
+ ['Regular',[5,-10,5,0,0],'Você regulou: menos desinformação, e acusações de censura.'],
+ ['Deixar livre',[-10,15,-10,5,0],'Você deixou livre: o mundo se conectou e se polarizou.']],
+['Era Digital','2020','🦠','Um vírus novo se espalha numa cidade distante. Fechar fronteiras e comércio assusta e arruína; esperar pode custar vidas.',
+ ['Esperar mais dados',[-20,5,-5,0,0],'Você esperou: o vírus chegou antes das decisões, e milhões morreram no mundo.'],
+ ['Fechar cedo',[5,-15,5,5,0],'Você fechou cedo: custo econômico imenso, mas muitas vidas salvas.']],
+['Agora','2030','🌡️','As metas climáticas exigem cortar emissões já. A indústria teme o custo, e os eleitores, o preço.',
+ ['Cortar já',[-5,-10,0,5,25],'Você cortou emissões: um começo caro, mas o clima ganhou chance.'],
+ ['Adiar de novo',[5,10,0,0,-25],'Você adiou de novo: mais lucro hoje, mais calor amanhã.']],
+['Agora','2035','🤖','Máquinas passam a escrever, projetar e decidir melhor que muitos especialistas. Ninguém sabe exatamente o que elas farão.',
+ ['Regular e auditar',[5,-5,5,5,0],'Você regulou e auditou: avanço mais lento, mais controle.'],
+ ['Acelerar sem freios',[-10,20,-10,5,-5],'Você acelerou: ganhos enormes e riscos que ninguém sabe medir.']]
+];
+const N=['Povo','Riqueza','Ordem','Saber','Planeta'],IC=['👥','💰','⚖️','📚','🌍'];
+const LOW=['revolta popular derrubou seu governo','a economia faliu','o caos tomou conta, sem lei e sem Estado','a ignorância levou ao declínio','o planeta entrou em colapso ecológico'];
+const HIGH=['o populismo sem freios devorou as instituições','poucos donos de tudo dominaram a sociedade','a tirania sufocou o povo','a tecnocracia perdeu o contato com a vida real','o freio ao desenvolvimento causou estagnação'];
+const $=id=>document.getElementById(id);
+let v,i,log,dx=0,sx=0,drag=false,busy=false;
+const card=$('card');
+$('st').innerHTML=N.map((n,k)=>`<div class="m"><i>${IC[k]}<b id="d${k}"></b></i>${n}<div class="bar"><u id="u${k}"></u></div></div>`).join('');
+function draw(){v.forEach((x,k)=>$('u'+k).style.width=x+'%')}
+function show(){
+ const c=C[i];
+ document.documentElement.style.setProperty('--h',(30+i*(300/C.length))%360);
+ $('era').textContent=c[0]+' · '+c[1];$('em').textContent=c[2];$('tx').textContent=c[3];
+ $('lL').textContent=c[4][0];$('lR').textContent=c[5][0];$('bL').textContent='← '+c[4][0];$('bR').textContent=c[5][0]+' →';
+ dx=0;card.style.transition='none';card.style.transform='';card.style.opacity=1;void card.offsetWidth;card.style.transition='';
+ busy=false;tilt();
+}
+function prev(s){v.forEach((_,k)=>{const e=s<0?0:Math.abs(C[i][4+s][1][k]);$('d'+k).style.transform='scale('+(e?Math.min(1,.4+e/30):0)+')'})}
+function tilt(){card.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;$('lL').style.opacity=Math.max(0,-dx/90);$('lR').style.opacity=Math.max(0,dx/90);prev(dx<-25?0:dx>25?1:-1)}
+function pick(s){
+ if(busy)return;busy=true;
+ const o=C[i][4+s];
+ o[1].forEach((e,k)=>v[k]=Math.max(0,Math.min(100,v[k]+e)));
+ log.push([C[i][1],o[2]]);draw();prev(-1);
+ card.style.transform=`translateX(${s?400:-400}px) rotate(${s?25:-25}deg)`;card.style.opacity=0;
+ setTimeout(()=>{$('rs').textContent=C[i][0]+' · '+C[i][1];$('rh').textContent=o[2];$('rv').classList.add('on');$('rc').focus()},250);
+}
+function next(){
+ $('rv').classList.remove('on');
+ const z=v.findIndex(x=>x<=0),h=v.findIndex(x=>x>=100);
+ if(z>=0)return end('💀','Colapso: '+N[z],'Seu governo caiu porque '+LOW[z]+'.');
+ if(h>=0)return end('💀','Colapso: excesso de '+N[h],'Seu governo caiu porque '+HIGH[h]+'.');
+ if(++i>=C.length){
+  const ok=v.every(x=>x>=25&&x<=75);
+  return ok?end('🌱','Sociedade autossustentável','Você chegou à atualidade com os cinco pilares em equilíbrio. Poucas civilizações conseguiram.')
+  :end('⚠️','Sobreviveu, mas por um fio',(()=>{const w=v.map((x,k)=>[Math.abs(x-50),k]).sort((a,b)=>b[0]-a[0])[0][1];return 'Sua sociedade chegou à atualidade, mas em desequilíbrio: '+N[w]+' está '+(v[w]<50?'perigosamente baixo':'alto demais')+'. O próximo século decide.'})());
+ }
+ show();
+}
+function end(e,h,t){
+ $('ee').textContent=e;$('eh').textContent=h;$('et').textContent=t;
+ $('el').innerHTML=log.map(l=>`<li><b>${l[0]}:</b> ${l[1]}</li>`).join('');
+ $('en').classList.add('on');$('er').focus();
+}
+function start(){v=[50,50,50,50,50];i=0;log=[];$('en').classList.remove('on');$('rv').classList.remove('on');draw();show()}
+card.onpointerdown=e=>{if(busy)return;drag=true;sx=e.clientX;card.setPointerCapture(e.pointerId);card.style.transition='none'};
+card.onpointermove=e=>{if(!drag)return;dx=e.clientX-sx;tilt()};
+card.onpointerup=()=>{if(!drag)return;drag=false;card.style.transition='';if(Math.abs(dx)>90)pick(dx>0?1:0);else{dx=0;tilt()}};
+$('bL').onclick=()=>pick(0);$('bR').onclick=()=>pick(1);$('rc').onclick=next;$('er').onclick=start;
+addEventListener('keydown',e=>{if($('rv').classList.contains('on')||$('en').classList.contains('on'))return;if(e.key==='ArrowLeft')pick(0);if(e.key==='ArrowRight')pick(1)});
+start();
+</script>
+</body>
+</html>
